@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Attention-Guided Prompt Optimization</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            padding: 40px;
+        }
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 2.5em;
+        }
+        .subtitle {
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 1.1em;
+        }
+        .input-section {
+            margin-bottom: 30px;
+        }
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: 600;
+        }
+        textarea {
+            width: 100%;
+            padding: 15px;
+            border: 2px solid #ddd;
+            border-radius: 10px;
+            font-size: 16px;
+            resize: vertical;
+            min-height: 120px;
+            font-family: inherit;
+        }
+        textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        .controls {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        select, button {
+            padding: 12px 20px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        select {
+            background: #f5f5f5;
+            border: 2px solid #ddd;
+        }
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            font-weight: 600;
+        }
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+        .results {
+            margin-top: 30px;
+        }
+        .result-card {
+            background: #f9f9f9;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+            border-left: 4px solid #667eea;
+        }
+        .score-explanation {
+            margin-top: 15px;
+        }
+        .score-explanation h4 {
+            color: #667eea;
+            margin-top: 20px;
+            margin-bottom: 10px;
+            font-size: 1.2em;
+        }
+        .score-explanation ul {
+            margin-left: 20px;
+            margin-top: 10px;
+        }
+        .score-explanation li {
+            margin-bottom: 8px;
+            line-height: 1.6;
+        }
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin: 20px 0;
+        }
+        .metric-box {
+            background: white;
+            border-radius: 8px;
+            padding: 15px;
+            border: 2px solid #e0e0e0;
+        }
+        .metric-box h5 {
+            color: #667eea;
+            margin-bottom: 10px;
+            font-size: 1.1em;
+        }
+        .metric-box p {
+            margin: 8px 0;
+            font-size: 0.95em;
+        }
+        .positive {
+            color: #28a745;
+            font-weight: 600;
+        }
+        .negative {
+            color: #dc3545;
+            font-weight: 600;
+        }
+        .result-card h3 {
+            color: #333;
+            margin-bottom: 15px;
+        }
+        .score {
+            display: inline-block;
+            background: #667eea;
+            color: white;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-weight: 600;
+            margin-bottom: 15px;
+        }
+        .candidates {
+            margin-top: 20px;
+        }
+        .candidate-item {
+            background: white;
+            padding: 15px;
+            margin-bottom: 10px;
+            border-radius: 8px;
+            border: 1px solid #ddd;
+        }
+        .candidate-item strong {
+            color: #667eea;
+        }
+        .visualization {
+            margin: 20px 0;
+            text-align: center;
+        }
+        .visualization img {
+            max-width: 100%;
+            border-radius: 8px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        }
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+        }
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .error {
+            background: #fee;
+            color: #c33;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 20px 0;
+            border-left: 4px solid #c33;
+        }
+        .target-tokens {
+            margin: 15px 0;
+        }
+        .token-tag {
+            display: inline-block;
+            background: #e8e8ff;
+            color: #667eea;
+            padding: 5px 12px;
+            margin: 5px;
+            border-radius: 20px;
+            font-size: 0.9em;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Attention-Guided Prompt Optimization</h1>
+        <p class="subtitle">Automated prompt optimization using attention mechanisms with human-in-the-loop</p>
+        
+        <div class="input-section">
+            <label for="prompt">Enter your prompt:</label>
+            <textarea id="prompt" placeholder="Enter your prompt here..."></textarea>
+        </div>
+        
+        <div class="controls">
+            <select id="numCandidates">
+                <option value="3">3 Candidates</option>
+                <option value="5" selected>5 Candidates</option>
+                <option value="10">10 Candidates</option>
+            </select>
+            <button id="optimizeBtn" onclick="optimizePrompt()">Optimize Prompt</button>
+            <button id="compareBtn" onclick="showCompare()">Compare Prompts</button>
+            <button id="compareModelsBtn" onclick="compareModels()">Compare Models</button>
+        </div>
+        
+        <div id="results" class="results"></div>
+    </div>
+    
+    <script>
+        async function optimizePrompt() {
+            const prompt = document.getElementById('prompt').value;
+            const numCandidates = parseInt(document.getElementById('numCandidates').value);
+            const resultsDiv = document.getElementById('results');
+            const btn = document.getElementById('optimizeBtn');
+            
+            if (!prompt.trim()) {
+                alert('Please enter a prompt');
+                return;
+            }
+            
+            btn.disabled = true;
+            resultsDiv.innerHTML = '<div class="loading"><div class="spinner"></div><p>Optimizing prompt with Ollama...</p></div>';
+            
+            try {
+                const response = await fetch('/api/optimize', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        prompt: prompt,
+                        num_candidates: numCandidates
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (!data.success) {
+                    throw new Error(data.error || 'Optimization failed');
+                }
+                
+                displayResults(data.result);
+            } catch (error) {
+                resultsDiv.innerHTML = `<div class="error">Error: ${error.message}</div>`;
+            } finally {
+                btn.disabled = false;
+            }
+        }
+        
+        function displayResults(result) {
+            const resultsDiv = document.getElementById('results');
+            
+            let html = `
+                <div class="result-card">
+                    <h3>Original Prompt</h3>
+                    <p><strong>${result.original_prompt}</strong></p>
+                    <div class="score">Alignment Score: ${result.original_alignment_score.toFixed(4)}</div>
+                    
+                    ${result.original_output ? `
+                    <div class="target-tokens">
+                        <h4>Original Model Output:</h4>
+                        <p style="background: white; padding: 15px; border-radius: 8px; margin-top: 10px;">${result.original_output}</p>
+                    </div>
+                    ` : ''}
+                    
+                    <div class="target-tokens">
+                        <h4>Key Target Tokens:</h4>
+                        ${result.target_tokens && result.target_tokens.length > 0 ? result.target_tokens.map(t => 
+                            `<span class="token-tag">${t[0]} (${t[1].toFixed(3)})</span>`
+                        ).join('') : '<p>No target tokens identified</p>'}
+                    </div>
+                    
+                    ${result.heatmap ? `
+                    <div class="visualization">
+                        <h4>Attention Heatmap</h4>
+                        <img src="data:image/png;base64,${result.heatmap}" alt="Attention Heatmap">
+                    </div>
+                    ` : ''}
+                    
+                    ${result.token_focus ? `
+                    <div class="visualization">
+                        <h4>Token Focus</h4>
+                        <img src="data:image/png;base64,${result.token_focus}" alt="Token Focus">
+                    </div>
+                    ` : ''}
+                </div>
+                
+                <div class="result-card">
+                    <h3>Optimized Prompt Candidates</h3>
+                    <div class="candidates">
+                        ${result.candidates && result.candidates.length > 0 ? result.candidates.map((candidate, idx) => `
+                            <div class="candidate-item">
+                                <strong>Candidate ${idx + 1}</strong> (Score: ${candidate.alignment_score ? candidate.alignment_score.toFixed(4) : 'N/A'})
+                                <p><strong>Prompt:</strong> ${candidate.prompt}</p>
+                                ${candidate.output ? `<p><strong>Output:</strong> ${candidate.output}</p>` : ''}
+                            </div>
+                        `).join('') : '<p>No candidates generated</p>'}
+                    </div>
+                </div>
+            `;
+            
+            resultsDiv.innerHTML = html;
+        }
+        
+        function showCompare() {
+            const prompt = document.getElementById('prompt').value;
+            const prompt2 = prompt('Enter second prompt to compare:');
+            
+            if (!prompt2) return;
+            
+            alert('Compare feature - Enter second prompt in the text area and use Compare button');
+        }
+        
+        async function compareModels() {
+            const prompt = document.getElementById('prompt').value;
+            const resultsDiv = document.getElementById('results');
+            const btn = document.getElementById('compareModelsBtn');
+            
+            if (!prompt.trim()) {
+                alert('Please enter a prompt');
+                return;
+            }
+            
+            btn.disabled = true;
+            let loadingInterval;
+            let dots = 0;
+            const updateLoading = () => {
+                dots = (dots + 1) % 4;
+                resultsDiv.innerHTML = `<div class="loading"><div class="spinner"></div><p>Comparing models with optimized prompt${'.'.repeat(dots)}</p><p style="font-size: 0.9em; color: #666;">This may take 30-60 seconds per model...</p></div>`;
+            };
+            loadingInterval = setInterval(updateLoading, 500);
+            updateLoading();
+            
+            try {
+                const response = await fetch('/api/compare-models', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        prompt: prompt,
+                        max_models: 2,
+                        fast_mode: true
+                    }),
+                    signal: AbortSignal.timeout(300000)
+                });
+                
+                if (!response.ok) {
+                    const errorData = await response.json().catch(() => ({error: `HTTP ${response.status}`}));
+                    throw new Error(errorData.error || `HTTP ${response.status}`);
+                }
+                
+                const data = await response.json();
+                
+                if (!data.success) {
+                    throw new Error(data.error || 'Comparison failed');
+                }
+                
+                clearInterval(loadingInterval);
+                displayModelComparison(data.result);
+            } catch (error) {
+                clearInterval(loadingInterval);
+                if (error.name === 'TimeoutError' || error.name === 'AbortError') {
+                    resultsDiv.innerHTML = `<div class="error">Request timed out. The models are taking too long to respond. Please try with a shorter prompt or check if Ollama is running properly.</div>`;
+                } else {
+                    resultsDiv.innerHTML = `<div class="error">Error: ${error.message}</div>`;
+                }
+            } finally {
+                btn.disabled = false;
+            }
+        }
+        
+        function displayModelComparison(result) {
+            const resultsDiv = document.getElementById('results');
+            
+            let html = `
+                <div class="result-card">
+                    <h3>Prompt Analysis</h3>
+                    <p><strong>Original Prompt:</strong> ${result.original_prompt}</p>
+                    <p><strong>Optimized Prompt:</strong> ${result.optimized_prompt}</p>
+                    
+                    <div class="target-tokens">
+                        <h4>Target Words Identified:</h4>
+                        ${result.target_tokens && result.target_tokens.length > 0 ? result.target_tokens.map(t => 
+                            `<span class="token-tag">${t[0]} (${t[1].toFixed(3)})</span>`
+                        ).join('') : '<p>No target tokens identified</p>'}
+                    </div>
+                </div>
+            `;
+            
+            if (result.score_calculations) {
+                html += `
+                    <div class="result-card">
+                        <h3>Score Calculation Methods</h3>
+                        <div class="score-explanation">
+                            <h4>1. Alignment Score</h4>
+                            <p><strong>Formula:</strong> ${result.score_calculations.alignment_score.formula}</p>
+                            <p><strong>Description:</strong> ${result.score_calculations.alignment_score.description}</p>
+                            <ul>
+                                <li><strong>Attention Mass:</strong> ${result.score_calculations.alignment_score.components.attention_mass}</li>
+                                <li><strong>Attention Entropy:</strong> ${result.score_calculations.alignment_score.components.attention_entropy}</li>
+                                <li><strong>Interpretation:</strong> ${result.score_calculations.alignment_score.components.interpretation}</li>
+                            </ul>
+                            
+                            <h4>2. Relevance Score</h4>
+                            <p><strong>Formula:</strong> ${result.score_calculations.relevance_score.formula}</p>
+                            <p><strong>Description:</strong> ${result.score_calculations.relevance_score.description}</p>
+                            <ul>
+                                <li><strong>Common Words:</strong> ${result.score_calculations.relevance_score.components.common_words}</li>
+                                <li><strong>Prompt Words:</strong> ${result.score_calculations.relevance_score.components.prompt_words}</li>
+                                <li><strong>Interpretation:</strong> ${result.score_calculations.relevance_score.components.interpretation}</li>
+                            </ul>
+                            
+                            <h4>3. Coherence Score</h4>
+                            <p><strong>Formula:</strong> ${result.score_calculations.coherence_score.formula}</p>
+                            <p><strong>Description:</strong> ${result.score_calculations.coherence_score.description}</p>
+                            <ul>
+                                <li><strong>Unique Words:</strong> ${result.score_calculations.coherence_score.components.unique_words}</li>
+                                <li><strong>Total Words:</strong> ${result.score_calculations.coherence_score.components.total_words}</li>
+                                <li><strong>Interpretation:</strong> ${result.score_calculations.coherence_score.components.interpretation}</li>
+                            </ul>
+                            
+                            <h4>4. Response Time</h4>
+                            <p><strong>Formula:</strong> ${result.score_calculations.response_time.formula}</p>
+                            <p><strong>Description:</strong> ${result.score_calculations.response_time.description}</p>
+                            <ul>
+                                <li><strong>Measurement:</strong> ${result.score_calculations.response_time.components.measurement}</li>
+                                <li><strong>Interpretation:</strong> ${result.score_calculations.response_time.components.interpretation}</li>
+                            </ul>
+                        </div>
+                    </div>
+                `;
+            }
+            
+            if (result.summary) {
+                html += `
+                    <div class="result-card">
+                        <h3>Summary</h3>
+                        <p><strong>Best Alignment:</strong> ${result.summary.best_alignment || 'N/A'}</p>
+                        <p><strong>Best Relevance:</strong> ${result.summary.best_relevance || 'N/A'}</p>
+                        <p><strong>Fastest:</strong> ${result.summary.fastest || 'N/A'}</p>
+                        <p><strong>Most Improved:</strong> ${result.summary.most_improved || 'N/A'}</p>
+                    </div>
+                `;
+            }
+            
+            if (result.comparison_graphs) {
+                html += '<div class="result-card"><h3>Comparison Graphs</h3>';
+                
+                if (result.comparison_graphs.alignment_comparison) {
+                    html += `
+                        <div class="visualization">
+                            <h4>Alignment Score Comparison</h4>
+                            <img src="data:image/png;base64,${result.comparison_graphs.alignment_comparison}" alt="Alignment Comparison">
+                        </div>
+                    `;
+                }
+                
+                if (result.comparison_graphs.relevance_comparison) {
+                    html += `
+                        <div class="visualization">
+                            <h4>Relevance Score Comparison</h4>
+                            <img src="data:image/png;base64,${result.comparison_graphs.relevance_comparison}" alt="Relevance Comparison">
+                        </div>
+                    `;
+                }
+                
+                if (result.comparison_graphs.response_time_comparison) {
+                    html += `
+                        <div class="visualization">
+                            <h4>Response Time Comparison</h4>
+                            <img src="data:image/png;base64,${result.comparison_graphs.response_time_comparison}" alt="Response Time Comparison">
+                        </div>
+                    `;
+                }
+                
+                if (result.comparison_graphs.improvement_chart) {
+                    html += `
+                        <div class="visualization">
+                            <h4>Improvement Score</h4>
+                            <img src="data:image/png;base64,${result.comparison_graphs.improvement_chart}" alt="Improvement Chart">
+                        </div>
+                    `;
+                }
+                
+                html += '</div>';
+            }
+            
+            if (result.results) {
+                html += '<div class="result-card"><h3>Detailed Results by Model</h3>';
+                
+                for (const [modelName, modelResult] of Object.entries(result.results)) {
+                    html += `
+                        <div class="candidate-item">
+                            <h4>${modelName}</h4>
+                            <div class="metrics-grid">
+                                <div class="metric-box">
+                                    <h5>Original Prompt</h5>
+                                    <p><strong>Alignment:</strong> ${modelResult.original.metrics.alignment_score.toFixed(4)}</p>
+                                    <p><strong>Relevance:</strong> ${modelResult.original.metrics.relevance_score.toFixed(4)}</p>
+                                    <p><strong>Coherence:</strong> ${modelResult.original.metrics.coherence_score.toFixed(4)}</p>
+                                    <p><strong>Response Time:</strong> ${modelResult.original.metrics.response_time.toFixed(2)}s</p>
+                                </div>
+                                <div class="metric-box">
+                                    <h5>Optimized Prompt</h5>
+                                    <p><strong>Alignment:</strong> ${modelResult.optimized.metrics.alignment_score.toFixed(4)}</p>
+                                    <p><strong>Relevance:</strong> ${modelResult.optimized.metrics.relevance_score.toFixed(4)}</p>
+                                    <p><strong>Coherence:</strong> ${modelResult.optimized.metrics.coherence_score.toFixed(4)}</p>
+                                    <p><strong>Response Time:</strong> ${modelResult.optimized.metrics.response_time.toFixed(2)}s</p>
+                                </div>
+                                <div class="metric-box">
+                                    <h5>Improvements</h5>
+                                    <p><strong>Alignment:</strong> <span class="${modelResult.improvement.alignment_improvement >= 0 ? 'positive' : 'negative'}">${modelResult.improvement.alignment_improvement >= 0 ? '+' : ''}${modelResult.improvement.alignment_improvement.toFixed(4)}</span></p>
+                                    <p><strong>Relevance:</strong> <span class="${modelResult.improvement.relevance_improvement >= 0 ? 'positive' : 'negative'}">${modelResult.improvement.relevance_improvement >= 0 ? '+' : ''}${modelResult.improvement.relevance_improvement.toFixed(4)}</span></p>
+                                    <p><strong>Coherence:</strong> <span class="${modelResult.improvement.coherence_improvement >= 0 ? 'positive' : 'negative'}">${modelResult.improvement.coherence_improvement >= 0 ? '+' : ''}${modelResult.improvement.coherence_improvement.toFixed(4)}</span></p>
+                                    <p><strong>Time Change:</strong> <span class="${modelResult.improvement.response_time_change <= 0 ? 'positive' : 'negative'}">${modelResult.improvement.response_time_change >= 0 ? '+' : ''}${modelResult.improvement.response_time_change.toFixed(2)}s</span></p>
+                                </div>
+                            </div>
+                            <details>
+                                <summary>View Original Output</summary>
+                                <p style="margin-top: 10px; padding: 10px; background: #f0f0f0; border-radius: 5px;">${modelResult.original.output}</p>
+                            </details>
+                            <details>
+                                <summary>View Optimized Output</summary>
+                                <p style="margin-top: 10px; padding: 10px; background: #f0f0f0; border-radius: 5px;">${modelResult.optimized.output}</p>
+                            </details>
+                        </div>
+                    `;
+                }
+                
+                html += '</div>';
+            }
+            
+            resultsDiv.innerHTML = html;
+        }
+    </script>
+</body>
+</html>
